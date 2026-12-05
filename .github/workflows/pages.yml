@@ -57,6 +57,7 @@ jobs:
           s=re.sub(r'  useEffect\(\(\) => \{\n    const live = payload\.data\.some.*?\n  \}, \[payload\]\);\n', '', s, flags=re.S)
           s=s.replace('className="modal-source">Última atualização:', 'className="modal-source">Data da amostra:')
           assert 'await fetch(' not in s and 'const load =' not in s
+          s=s.replace("CALENDÁRIO COMPLETO", "AMOSTRA DE PARTIDAS")
           p.write_text(s)
           PY
           cat > next.config.ts <<'EOF'
