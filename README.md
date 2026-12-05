@@ -1,5 +1,9 @@
 # Copa em Jogo
 
+**Site no GitHub Pages:** [Abrir a prévia estática do Copa em Jogo](https://leoportogtr86.github.io/copa-em-jogo-2026/)
+
+A prévia mostra uma amostra de 12 partidas e não tem placares ao vivo. O código principal mantém a integração com o provedor de dados, que exige um servidor e configuração própria.
+
 Tabela interativa da Copa do Mundo 2026 criada a partir da mudança OpenSpec
 `criar-tabela-interativa-copa-2026`.
 
