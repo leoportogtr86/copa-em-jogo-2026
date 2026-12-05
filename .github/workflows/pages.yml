@@ -1,0 +1,76 @@
+name: Publicar prévia estática da Copa no GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['README.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - uses: actions/configure-pages@v5
+      - name: Gerar o site estático
+        shell: bash
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          python3 - <<'PY'
+          from pathlib import Path
+          import re, shutil
+          shutil.rmtree("app/api")
+          p=Path("app/layout.tsx")
+          s=p.read_text().replace('import { headers } from "next/headers";\n','')
+          s=re.sub(r'  const requestHeaders = await headers\(\);.*?(?=  const title =)', '  const origin = "https://leoportogtr86.github.io/copa-em-jogo-2026";\n', s, flags=re.S)
+          s=s.replace('Acompanhe as 104 partidas da Copa do Mundo 2026 em uma experiência rápida e acessível.', 'Demonstração estática de consulta à Copa 2026, com amostra parcial e sem atualização ao vivo.')
+          s=s.replace('icon: "/favicon.svg"', 'icon: "/copa-em-jogo-2026/favicon.svg"')
+          p.write_text(s)
+          p=Path("app/CopaDashboard.tsx")
+          s=p.read_text().replace('const [payload, setPayload] = useState(fallback);','const payload = fallback;')
+          s=re.sub(r'  const \[refreshing, setRefreshing\].*?\n  \}, \[\]\);\n', '', s, flags=re.S)
+          s=re.sub(r'            <button className="refresh".*?</button>\n', '', s, flags=re.S)
+          s=s.replace('Todos os jogos.<br /><em>Um só lugar.</em>', 'Copa 2026.<br /><em>Prévia estática.</em>')
+          s=s.replace('Acompanhe placares, classificação e o caminho até a final da maior Copa da história.', 'Explore uma amostra de partidas e grupos. Esta versão não tem calendário completo nem placares ao vivo.')
+          s=s.replace('Snapshot oficial de referência', 'Amostra parcial, sem atualização ao vivo')
+          s=s.replace('Exibindo {payload.meta.count} resultados publicados pela FIFA. Configure o provedor para sincronizar os 104 jogos.', 'Exibindo {payload.meta.count} resultados da amostra original do projeto. Para a lista e os resultados completos, consulte a FIFA.')
+          s=re.sub(r'  useEffect\(\(\) => \{\n    const live = payload\.data\.some.*?\n  \}, \[payload\]\);\n', '', s, flags=re.S)
+          s=s.replace('className="modal-source">Última atualização:', 'className="modal-source">Data da amostra:')
+          assert 'await fetch(' not in s and 'const load =' not in s
+          p.write_text(s)
+          PY
+          cat > next.config.ts <<'EOF'
+          import type { NextConfig } from "next";
+          const config: NextConfig = { output: "export", basePath: "/copa-em-jogo-2026", trailingSlash: true, images: { unoptimized: true }, typescript: { tsconfigPath: "tsconfig.pages.json" }, experimental: { cpus: 2 } };
+          export default config;
+          EOF
+          cat > tsconfig.pages.json <<'EOF'
+          {"extends":"./tsconfig.json","compilerOptions":{"allowImportingTsExtensions":true},"include":["next-env.d.ts","app/**/*.ts","app/**/*.tsx"],"exclude":["node_modules","build","db","worker","examples","tests"]}
+          EOF
+          ./node_modules/.bin/next build --webpack
+          test -s out/index.html
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: out
+      - uses: actions/deploy-pages@v4
+        id: deployment
